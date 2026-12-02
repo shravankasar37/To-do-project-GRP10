@@ -20,7 +20,7 @@
                 <button (click)="dateClick.emit(day.date)" [attr.aria-label]="'Add task on ' + day.date">{{day.number}}</button>
               } @else { <time [attr.datetime]="day.date" [attr.aria-current]="day.date === today ? 'date' : null">{{day.number}}</time> }
               @for (task of day.tasks; track task.id) {
-                <div class="event" [draggable]="taskDrop.observed" (dragstart)="dragged = task" (dragend)="dragged = undefined">
+                <div class="event" [draggable]="taskDrop.observed" (dragstart)="startDrag($event, task)" (dragend)="dragged = undefined">
                   @if (taskClick.observed) { <button (click)="taskClick.emit(task)">{{task.title}}</button> }
                   @else { {{task.title}} }
                 </div>

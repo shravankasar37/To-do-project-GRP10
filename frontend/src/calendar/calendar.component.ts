@@ -37,6 +37,12 @@ export class CalendarComponent {
     void this.refresh();
   }
   goToday() { this.month = new Date(); void this.refresh(); }
+  startDrag(event: DragEvent, task: Task) {
+    if (!this.taskDrop.observed || !event.dataTransfer) return;
+    event.dataTransfer.setData('text/plain', String(task.id));
+    event.dataTransfer.effectAllowed = 'move';
+    this.dragged = task;
+  }
   dropOn(event: DragEvent, date: string) {
     event.preventDefault();
     if (this.dragged && this.dragged.due_date !== date) this.taskDrop.emit({task: this.dragged, newDate: date});
