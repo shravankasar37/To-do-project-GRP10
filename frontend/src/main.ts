@@ -3,6 +3,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { provideHttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
+import { CalendarComponent } from './calendar/calendar.component';
 import { Api, Draft, Permission, Task, User } from '../services/api';
 
 function emptyTask(): Draft {
@@ -10,7 +11,7 @@ function emptyTask(): Draft {
 }
 
 @Component({
-  selector: 'app-root', standalone: true, imports: [FormsModule, DatePipe], templateUrl: './app.html'
+  selector: 'app-root', standalone: true, imports: [FormsModule, DatePipe, CalendarComponent], templateUrl: './app.html'
 })
 class App {
   api = inject(Api);
@@ -26,6 +27,7 @@ class App {
   }
   private titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
   register = false;
+  calendarOpen = false;
   readonly adminPortal = window.location.pathname === '/admin/login';
   showPassword = false;
   confirmation = '';
@@ -215,6 +217,7 @@ class App {
   }
   reload() { return this.run(() => this.refresh()); }
   logout() {
+    this.calendarOpen = false;
     this.accessId = undefined;
     this.renamingId = undefined; this.deactivatingId = undefined; this.displayName = '';
     this.ownerLabels.clear(); this.ownerId = null;

@@ -1,0 +1,34 @@
+<section aria-labelledby="calendar-month">
+  <header><h2 id="calendar-month" aria-live="polite">{{monthLabel}}</h2>
+    <div class="controls">
+      <button type="button" aria-label="Previous month" (click)="move(-1)">Previous</button>
+      <button type="button" (click)="goToday()">Today</button>
+      <button type="button" aria-label="Next month" (click)="move(1)">Next</button>
+    </div>
+  </header>
+  @if (loading) { <p role="status">Loading tasks…</p> }
+  @if (failed) { <p role="alert">Couldn’t load this month’s tasks. <button (click)="refresh()">Retry</button></p> }
+  @if (empty) { <p class="empty">No tasks due this month.</p> }
+  <div class="month-scroll" tabindex="0" role="region" aria-labelledby="calendar-month">
+    <table [attr.aria-label]="monthLabel" [attr.aria-busy]="loading">
+      <thead><tr>@for (weekday of weekdays; track weekday) { <th scope="col">{{weekday}}</th> }</tr></thead>
+      <tbody>@for (week of weeks; track $index) { <tr>
+        @for (day of week; track $index) {
+          <td [class.today]="day && day.date === today" (dragover)="dragged && $event.preventDefault()" (drop)="day && dropOn($event, day.date)">
+            @if (day) {
+              @if (dateClick.observed) {
+                <button (click)="dateClick.emit(day.date)" [attr.aria-label]="'Add task on ' + day.date">{{day.number}}</button>
+              } @else { <time [attr.datetime]="day.date" [attr.aria-current]="day.date === today ? 'date' : null">{{day.number}}</time> }
+              @for (task of day.tasks; track task.id) {
+                <div class="event" [draggable]="taskDrop.observed" (dragstart)="dragged = task" (dragend)="dragged = undefined">
+                  @if (taskClick.observed) { <button (click)="taskClick.emit(task)">{{task.title}}</button> }
+                  @else { {{task.title}} }
+                </div>
+              }
+            }
+          </td>
+        }
+      </tr> }</tbody>
+    </table>
+  </div>
+</section>

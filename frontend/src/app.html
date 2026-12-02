@@ -79,11 +79,16 @@
     <a [href]="adminPortal ? '/login' : '/admin/login'">{{adminPortal ? 'Back to user sign in' : 'Admin sign in'}}</a>
   </div></div></section>
 } @else {
-  <div class="dashboard-heading"><h1>{{admin ? 'Admin dashboard' : 'My tasks'}}</h1>
-    @if (!admin && loaded) { <button class="primary" [disabled]="busy" (click)="editing !== undefined && resetForm(); openEditor()">+ Add task</button> }
+  <div class="dashboard-heading"><h1>{{admin ? 'Admin dashboard' : calendarOpen ? 'Calendar' : 'My tasks'}}</h1>
+    @if (!admin) { <div class="actions">
+      <button [disabled]="busy" (click)="calendarOpen = !calendarOpen">{{calendarOpen ? 'Back to my tasks' : 'Calendar'}}</button>
+      @if (loaded && !calendarOpen) { <button class="primary" [disabled]="busy" (click)="editing !== undefined && resetForm(); openEditor()">+ Add task</button> }
+    </div> }
   </div>
-  @if (!loaded && !busy) { <button (click)="reload()">Retry loading dashboard</button> }
-  @if (loaded) {
+  @if (calendarOpen && !admin) {
+    <app-calendar (sessionExpired)="logout(); error = 'Please sign in again.'"></app-calendar>
+  } @else if (!loaded && !busy) { <button (click)="reload()">Retry loading dashboard</button> }
+  @else if (loaded) {
     @if (canViewTasks && !tasksUnavailable) {
     <dl class="stats" aria-label="Task statistics">
       <div><dt>Total tasks</dt><dd>{{tasks.length}}</dd></div>

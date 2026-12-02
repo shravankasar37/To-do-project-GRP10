@@ -1,0 +1,16 @@
+:host { display: block; }
+header, .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+header { justify-content: space-between; margin-bottom: 1rem; }
+h2 { margin: 0; }
+.empty { color: var(--muted); margin-bottom: .75rem; }
+.month-scroll { overflow-x: auto; }
+table { width: 100%; min-width: 40rem; table-layout: fixed; border-collapse: collapse; }
+th, td { border: 1px solid var(--line); padding: .45rem; }
+th { font-weight: 600; color: var(--muted); font-size: .85rem; }
+td { height: 5.6rem; vertical-align: top; }
+time { font-weight: 600; font-variant-numeric: tabular-nums; }
+.today { box-shadow: inset 0 0 0 2px var(--accent); }
+.today time { color: var(--accent); }
+.event { margin-top: .3rem; padding: .2rem .35rem; border-left: 2px solid var(--accent);
+  background: light-dark(#efedf8, #342e41); border-radius: .2rem; font-size: .83rem; overflow-wrap: anywhere; }
+.event button { text-align: left; width: 100%; }

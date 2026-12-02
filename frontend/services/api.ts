@@ -64,6 +64,9 @@ export class Api {
   }
 
   myTasks() { return this.request<Task[]>('GET', '/tasks'); }
+  tasksInRange(from: string, to: string) {
+    return this.request<Task[]>('GET', '/tasks?' + new URLSearchParams({from, to}));
+  }
   allTasks() { return this.request<Task[]>('GET', '/admin/tasks'); }
   users() { return this.request<User[]>('GET', '/admin/users'); }
   saveTask(draft: Draft, id?: number) {
