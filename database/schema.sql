@@ -55,6 +55,9 @@ CREATE TABLE tasks (
 CREATE INDEX tasks_user_id_idx        ON tasks (user_id);
 CREATE INDEX tasks_user_id_status_idx ON tasks (user_id, status);
 
+-- Calendar view: fast "my tasks between two dates" (one month or one week)
+CREATE INDEX tasks_user_id_due_date_idx ON tasks (user_id, due_date);
+
 -- ---------------------------------------------------------------------
 -- Keep updated_at correct automatically on every UPDATE
 -- ---------------------------------------------------------------------
