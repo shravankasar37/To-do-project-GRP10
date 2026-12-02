@@ -89,6 +89,36 @@ SELECT COUNT(*) AS total,
 FROM tasks;
 ```
 
+## Calendar view (Task 4)
+
+The calendar uses the existing `due_date` column (type `DATE`, no time part), so a task never moves to the previous or next day because of time zones. The backend already returns it as plain `'YYYY-MM-DD'` text.
+
+**Index:** `tasks_user_id_due_date_idx ON tasks (user_id, due_date)` keeps month and week queries fast.
+
+```sql
+-- Calendar: my tasks in the visible month or week (tasks without a due date are left out)
+SELECT * FROM tasks WHERE user_id = $1 AND due_date BETWEEN $2 AND $3 ORDER BY due_date, id;
+
+-- Reschedule (drag and drop): change only the due date
+UPDATE tasks SET due_date = $1 WHERE id = $2 AND user_id = $3;
+```
+
+**Existing database** (local or deployed): run `database/migrations/002_calendar_due_date_index.sql` once. It only adds the index and keeps all data. A fresh `schema.sql` already includes it.
+
+**Sample tasks** (log in as `riya@todo.test`). Dates follow the month you run `seed.sql` in:
+
+| Date | Tasks | Tests |
+|---|---|---|
+| 5th, 10th, 18th | 3 tasks (high, medium, low) | Tasks show on the right dates, priority colours |
+| 10th | "Drag me to the 12th" | Drag and drop saves the new date after refresh |
+| 15th | 5 tasks | "+ more" on a busy day |
+| Last day of this month | 1 task | No time zone shift on month edges |
+| Last day of previous month / 1st of next month | 1 task each | Previous / Next month buttons |
+| No due date | 1 task | Must **not** appear on the calendar |
+| 5th (`aman@todo.test`) | 1 task | Must **not** appear in Riya's calendar |
+
+To test an empty month, go a few months ahead: there are no tasks there.
+
 ## Test logins (seed data, local only)
 
 | Email | Password | Role |
