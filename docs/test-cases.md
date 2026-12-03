@@ -114,3 +114,38 @@ Use the test logins listed in `database/README.md` (1 admin, 2 users). Never wri
 **Test run:** 21-Nov-2026 · Tester: Vaishnavi · Windows · Chrome
 **Result:** 39 total · 39__ PASS · 0__ FAIL ·0__ Not Run
 - For every **FAIL**, add a row in `docs/bug-report.md` and tell the person responsible.
+## Task 4 – Calendar View test cases
+
+**Login:** `riya@todo.test` (password in `database/README.md`) unless the test says otherwise. Run `database/seed.sql` before testing so the sample calendar tasks are there.
+**Part A** (TC-56 to TC-68) can be tested now. **Part B** (TC-69 to TC-80) needs Suwaid's calendar actions to be merged first.
+
+| Test ID | Feature | Steps | Expected Result | Actual Result | Status |
+|---|---|---|---|---|---|
+| TC-56 | Open calendar | Sign in, click **Calendar** | Heading "Calendar", this month's name (e.g. "December 2026") and a Sun–Sat month grid appear; today's date has a highlighted border | Calendar opened successfully and displayed the current month, Sun–Sat grid, and today's highlighted border | PASS |
+| TC-57 | Tasks on due dates | Look at this month | "Team meeting" on the 5th, "Drag me to the 12th" on the 10th, 5 "Busy day" tasks on the 15th, "Library book return" on the 18th, "Last day of this month" on the last day |All sample tasks appeared on their correct due dates, including all five "Busy day" tasks on 15 December. | PASS|
+| TC-58 | Next month (incl. Dec → Jan) | Click **Next** | Next month opens; "First day of next month" is on the 1st; Dec → Jan also changes the year |Next month opened successfully as January 2027, and "First day of next month" appeared on 1 January. | PASS |
+| TC-59 | Previous month | Click **Today**, then **Previous** | Previous month opens; "Last day of previous month" is on its last day |Previous month opened successfully as November 2026, and "Last day of previous month" appeared on 30 November. | PASS |
+| TC-60 | Today button | Go 2–3 months away, click **Today** | Calendar returns to the current month with today highlighted |Clicking Today returned the calendar to December 2026 and highlighted today's date. | PASS |
+| TC-61 | Empty month | Click **Next** until a month with no tasks (2+ months ahead) | "No tasks due this month." appears with an empty grid; no error |The message "No tasks due this month." appeared in March 2027 with an empty calendar grid and no errors. | PASS |
+| TC-62 | Task without due date | Check that "Someday idea (no due date)" is in **My tasks**, then open the calendar | It does **not** appear anywhere on the calendar |The task "Someday idea (no due date)" was present in My Tasks but did not appear anywhere on the calendar. | PASS |
+| TC-63 | Only my tasks | As Riya, look at the 5th. Sign out, sign in as `aman@todo.test`, open the calendar | Riya does **not** see "Aman's task on the 5th"; Aman **does** see it on the 5th and does not see Riya's tasks |Riya could see her own task, while Aman could see only his task on 5 December and could not see Riya's task. | PASS |
+| TC-64 | Month edge (time zone) | Compare "Last day of this month" in **My tasks** with the calendar | It shows on exactly the last day of the month, not one day before or after |"Last day of this month" had the due date 31 December 2026 in My Tasks and appeared on 31 December in the calendar. | PASS |
+| TC-65 | Load error and Retry | Stop the backend (Ctrl + C), click **Next**. Start the backend again (`npm run dev`), click **Retry** | Message "Couldn’t load this month’s tasks." with a **Retry** button; after Retry the tasks load |After the backend was restarted, clicking Retry successfully loaded the January 2027 calendar and displayed "First day of next month" on 1 January. | PASS |
+| TC-66 | Back to my tasks | In the calendar, click **Back to my tasks** | Task list, filters and Total / Pending / Completed / Overdue counts show as before |Clicking Back to my tasks returned to the task list, and filters and Total, Pending, Completed and Overdue counts were visible. | PASS |
+| TC-67 | Admin has no calendar | Sign in through **Admin sign in** with the admin login | Admin dashboard has **no** Calendar button |Admin dashboard did not display a Calendar button. | PASS |
+| TC-68 | Mobile layout | Make the browser window narrow (or F12 → phone view) and open the calendar | Buttons stay usable; the month grid scrolls sideways; nothing overlaps |Calendar buttons were usable in mobile view, the month grid scrolled sideways, and no elements overlapped. | PASS |
+| TC-69 | Priority colours | Open the calendar | Each task has a coloured bar: **High red, Medium orange, Low green** | | Not Run |
+| TC-70 | "+ more" on a busy day | Look at the 15th, click **+ 2 more**, then **Show less** | Shows 3 tasks and "+ 2 more"; clicking shows all 5 and "Show less"; Show less goes back to 3 | | Not Run |
+| TC-71 | Completed tasks on calendar | Look at a completed task (e.g. one "Busy day" task) | It is faded and crossed out | | Not Run |
+| TC-72 | Click date to add | Click the number **20**, type a title, click **Add task** | Add Task form opens with due date = the 20th; after saving you are back on the calendar and the new task is on the 20th | | Not Run |
+| TC-73 | Click task to edit | Click "Library book return" on the calendar | Edit Task form opens with its title, priority and date (the 18th) | | Not Run |
+| TC-74 | Cancel returns to calendar | In the form from TC-72 or TC-73, click **Cancel** | You are back on the calendar; nothing changed | | Not Run |
+| TC-75 | Edit date from calendar | Click a task, change its due date to the 25th, click **Save changes** | Back on the calendar; the task is now on the 25th | | Not Run |
+| TC-76 | Calendar keeps the month | Click **Next**, click any date, then **Cancel** | Calendar comes back to the **same** month, not the current month | | Not Run |
+| TC-77 | Drag to reschedule | Drag "Drag me to the 12th" from the 10th to the 12th, then press **F5** | Message "… moved to …-12" appears; it is on the 12th; after refresh it is **still** on the 12th | | Not Run |
+| TC-78 | Drag fails safely | Stop the backend, drag any task to another date, then start the backend again | Red message "Couldn’t move the task. Please try again."; the task stays on its old date | | Not Run |
+| TC-79 | Drag in Firefox | Repeat TC-77 in Firefox (skip if Firefox is not installed, and write "Not tested – no Firefox") | Same result as in Chrome | | Not Run |
+| TC-80 | Old features still work | Quickly repeat TC-02, TC-06, TC-07, TC-08, TC-09, TC-11 and TC-13 | All still pass; tasks added or moved in the calendar also show correctly in My tasks | | Not Run |
+
+**Calendar test run:** __-Dec-2026 · Tester: Vaishnavi · Windows · Chrome
+**Result:** 25 total · __ PASS · __ FAIL · __ Not Run
