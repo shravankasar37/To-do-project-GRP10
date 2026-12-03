@@ -57,13 +57,16 @@ export class Api {
     catch { /* The current page still works when storage is unavailable. */ }
   }
 
-  private request<T>(method: string, path: string, body?: unknown) {
+  private request<T>(method: string, path: string, body?: unknown, timeout?: number) {
     return firstValueFrom(this.http.request<T>(method, '/api' + path, {
-      body, headers: {Authorization: 'Bearer ' + this.session?.token}
+      body, timeout, headers: {Authorization: 'Bearer ' + this.session?.token}
     }));
   }
 
   myTasks() { return this.request<Task[]>('GET', '/tasks'); }
+  tasksInRange(from: string, to: string) {
+    return this.request<Task[]>('GET', '/tasks?' + new URLSearchParams({from, to}), undefined, 15_000);
+  }
   allTasks() { return this.request<Task[]>('GET', '/admin/tasks'); }
   users() { return this.request<User[]>('GET', '/admin/users'); }
   saveTask(draft: Draft, id?: number) {
