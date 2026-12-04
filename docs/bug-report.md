@@ -30,3 +30,4 @@ Open → In Progress → Fixed → Verified (tester re-tests it) → Closed
 | Wrong or missing data in tables | Shravan (database) |
 
 Tip: press **F12** in Chrome → **Console** tab, and copy any red error into the bug's Actual Result.
+| BUG-01 | Completed task is not crossed out in Calendar | Found in TC-71. Completed tasks appear faded but are not displayed with strikethrough in the Calendar. | Sign in as Riya → Open My Tasks → Mark a task as completed → Open Calendar → Find the completed task. | Completed task should appear faded and crossed out in the Calendar. | Task appears faded but is not crossed out in the Calendar. It is crossed out correctly in My Tasks. | medium | Open |
