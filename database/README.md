@@ -132,3 +132,9 @@ To test an empty month, go a few months ahead: there are no tasks there.
 Run `database/migrations/001_admin_permissions.sql` once before deploying the access-management update. It preserves accounts and tasks. Fresh installations using the current schema already include the permissions column.
 
 Full admins can use **Registered users ? Manage access** to grant access to all tasks, the user directory, both read-only sections, or full administration. Select **Personal tasks only** to revoke admin portal access. Access changes require the affected account to sign in again on its next protected request.
+
+## Team integration preview
+
+Existing Taskfolio databases need migrations 002 (calendar index), 003 (group notifications), 004 (recurrence and activity), and 005 (AI planning), in that order. Apply only migrations the database has not already received. Migration 004 backfills activity from existing tasks. For a new database, schema.sql includes the integrated schema and seed.sql provides the local test accounts.
+
+Configure Gemini and Groq in the backend environment using backend/.env.example. AI_MOCK=true enables local sample responses for the planning assistant in development. Task drafting, weekly updates, and smart prioritization use real provider credentials. The prioritizer uses the Groq API as implemented in the source fork.
