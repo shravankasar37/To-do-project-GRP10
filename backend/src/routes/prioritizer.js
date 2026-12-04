@@ -1,6 +1,7 @@
+import { limitAiCalls } from '../ai/rate-limit.js';
 import { pool as defaultPool } from '../db.js';
 
-const AI_TIMEOUT_MS = 120000;
+const AI_TIMEOUT_MS = 15000;
 const VALID_PRIORITIES = new Map([
   ['high', 'High'],
   ['medium', 'Medium'],
@@ -186,9 +187,7 @@ async function callProvider({ provider, prompt, fetchImpl }) {
       });
 
   const start = performance.now();
-let response;
-
-for (let attempt = 1; attempt <= 3; attempt++) {
+  let response;
   try {
     response = await fetchImpl(url, {
       method: 'POST',
@@ -209,15 +208,6 @@ for (let attempt = 1; attempt <= 3; attempt++) {
     err.statusCode = 502;
     throw err;
   }
-
-  const retryableStatuses = [429, 500, 502, 503, 504];
-
-  if (response.ok || !retryableStatuses.includes(response.status) || attempt === 3) {
-    break;
-  }
-
-  await new Promise((resolve) => setTimeout(resolve, attempt * 1500));
-}
 
   const elapsedMs = Math.max(1, Math.round(performance.now() - start));
 
@@ -260,6 +250,7 @@ export default async function prioritizerRoutes(app, opts = {}) {
 
   // POST /api/ai/smart-prioritizer { provider: 'gemini' | 'groq', tasks?: [] }
   app.post('/smart-prioritizer', {
+    onRequest: [limitAiCalls],
     schema: {
       body: {
         type: 'object',

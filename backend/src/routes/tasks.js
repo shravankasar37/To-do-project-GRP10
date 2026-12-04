@@ -73,10 +73,10 @@ export default async function taskRoutes(app) {
     const repeat = request.body.recurrence ?? null;
     if (repeat && !due_date) return reply.code(400).send({message: 'Choose a due date for a recurring task.'});
     const { rows } = await pool.query(
-      `INSERT INTO tasks (user_id, title, description, status, priority, due_date, completed_at, recurrence)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ${COLUMNS}`,
+      `INSERT INTO tasks (user_id, title, description, status, priority, due_date, completed_at, recurrence, estimated_minutes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${COLUMNS}`,
       [request.user.id, title.trim(), description, status, priority, due_date,
-        status === 'completed' ? new Date() : null, repeat]
+        status === 'completed' ? new Date() : null, repeat, request.body.estimated_minutes ?? null]
     );
     return reply.code(201).send(rows[0]);
   });

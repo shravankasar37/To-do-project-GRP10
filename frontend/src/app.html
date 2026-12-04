@@ -115,7 +115,7 @@
         <label>Email<input [value]="api.session.user.email" disabled></label>
         <label>Name<input name="pname" required maxlength="100" [(ngModel)]="profile.name" [disabled]="busy"></label>
         @if (!admin) {
-          <label>Group<input name="pgroup" pattern="Personal|GRP [1-9][0-9]{0,3}" list="group-options-profile" placeholder="e.g. GRP 10" [(ngModel)]="profile.group" [disabled]="busy"></label>
+          <label>Group<input name="pgroup" maxlength="32" pattern="Personal|[Gg][Rr][Pp] +[1-9][0-9]{0,3}" list="group-options-profile" placeholder="e.g. GRP 10" [(ngModel)]="profile.group" [disabled]="busy"></label>
           <datalist id="group-options-profile">@for (g of groups; track g) { <option [value]="g"></option> }</datalist>
         }
         <p class="muted">Role: <strong>{{api.session.user.role}}</strong></p>
