@@ -26,8 +26,10 @@ class App {
     try { localStorage.setItem(this.themeKey, theme); } catch { /* Storage may be disabled. */ }
   }
   private titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
+  private calendar = viewChild(CalendarComponent);
   register = false;
   calendarOpen = false;
+  backToCalendar = false;
   readonly adminPortal = window.location.pathname === '/admin/login';
   showPassword = false;
   confirmation = '';
@@ -156,7 +158,44 @@ class App {
       this.password = '';
     });
   }
-  resetForm() { this.editing = undefined; this.draft = emptyTask(); this.editorOpen = false; }
+  resetForm() {
+    this.editing = undefined; this.draft = emptyTask();
+    this.editorOpen = false; this.backToCalendar = false;
+  }
+  // Calendar: click a date -> open "Add task" with that date already filled in
+  addOnDate(date: string) {
+    this.resetForm();
+    this.draft.due_date = date;
+    this.backToCalendar = true;
+    this.calendarOpen = false;
+    this.openEditor();
+  }
+  // Calendar: click a task -> open "Edit task" for it
+  editFromCalendar(task: Task) {
+    this.backToCalendar = true;
+    this.calendarOpen = false;
+    this.edit(task);
+  }
+  // Save or Cancel: close the form and go back to the calendar if we came from it
+  closeEditor() {
+    const back = this.backToCalendar;
+    this.resetForm();
+    if (back) this.calendarOpen = true;
+  }
+  // Calendar: drag a task to another date -> save the new due date
+  moveTask(event: {task: Task; newDate: string}) {
+    return this.run(async () => {
+      try {
+        await this.api.moveTask(event.task.id, event.newDate);
+      } catch (err) {
+        if (err instanceof HttpErrorResponse && err.status === 401) throw err;
+        throw new Error('Couldn’t move the task. Please try again.');
+      }
+      await this.calendar()?.refresh();
+      await this.refresh();
+      this.notice = '“' + event.task.title + '” moved to ' + event.newDate + '.';
+    });
+  }
   openEditor() {
     this.editorOpen = true;
     requestAnimationFrame(() => this.titleInput()?.nativeElement.focus());
@@ -182,7 +221,7 @@ class App {
   save() {
     return this.run(async () => {
       await this.api.saveTask({...this.draft, title:this.draft.title.trim(), due_date:this.draft.due_date || null}, this.editing);
-      this.resetForm(); await this.refresh();
+      this.closeEditor(); await this.refresh();
     });
   }
   toggle(t: Task) {

@@ -75,6 +75,9 @@ export class Api {
   }
   deleteTask(id: number) { return this.request('DELETE', '/tasks/' + id); }
   setTaskStatus(id: number, status: Task['status']) { return this.request('PATCH', '/tasks/' + id, {status}); }
+  moveTask(id: number, due_date: string) {
+    return this.request('PATCH', '/tasks/' + id, {due_date});
+  }
   renameUser(id: number, name: string) { return this.request('PATCH', '/admin/users/' + id, {name}); }
   setPrivileges(id: number, role: User['role'], permissions: Permission[]) {
     return this.request('PATCH', '/admin/users/' + id, {role, permissions});

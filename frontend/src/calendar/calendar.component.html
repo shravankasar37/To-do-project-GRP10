@@ -19,11 +19,24 @@
               @if (dateClick.observed) {
                 <button (click)="dateClick.emit(day.date)" [attr.aria-label]="'Add task on ' + day.date">{{day.number}}</button>
               } @else { <time [attr.datetime]="day.date" [attr.aria-current]="day.date === today ? 'date' : null">{{day.number}}</time> }
-              @for (task of day.tasks; track task.id) {
-                <div class="event" [draggable]="taskDrop.observed" (dragstart)="startDrag($event, task)" (dragend)="dragged = undefined">
-                  @if (taskClick.observed) { <button (click)="taskClick.emit(task)">{{task.title}}</button> }
-                  @else { {{task.title}} }
+              @for (task of visibleTasks(day); track task.id) {
+                <div class="event" [attr.data-priority]="task.priority"
+                  [class.done]="task.status === 'completed'"
+                  [draggable]="taskDrop.observed"
+                  (dragstart)="startDrag($event, task)" (dragend)="dragged = undefined">
+                  @if (taskClick.observed) {
+                    <button (click)="taskClick.emit(task)"
+                      [attr.aria-label]="task.title + ', ' + task.priority + ' priority'">
+                      {{task.title}}</button>
+                  } @else { {{task.title}} }
                 </div>
+              }
+              @if (day.tasks.length > maxPerDay) {
+                <button type="button" class="more"
+                  (click)="expanded = expanded === day.date ? undefined : day.date">
+                  {{expanded === day.date ? 'Show less'
+                    : '+ ' + (day.tasks.length - maxPerDay) + ' more'}}
+                </button>
               }
             }
           </td>

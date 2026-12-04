@@ -86,7 +86,10 @@
     </div> }
   </div>
   @if (calendarOpen && !admin) {
-    <app-calendar (sessionExpired)="logout(); error = 'Please sign in again.'"></app-calendar>
+    <app-calendar (sessionExpired)="logout(); error = 'Please sign in again.'"
+      (dateClick)="addOnDate($event)"
+      (taskClick)="editFromCalendar($event)"
+      (taskDrop)="moveTask($event)"></app-calendar>
   } @else if (!loaded && !busy) { <button (click)="reload()">Retry loading dashboard</button> }
   @else if (loaded) {
     @if (canViewTasks && !tasksUnavailable) {
@@ -153,7 +156,7 @@
         <div class="row"><label>Priority<select [disabled]="busy" name="priority" [(ngModel)]="draft.priority"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
         <label>Due date<input type="date" [disabled]="busy" name="date" [(ngModel)]="draft.due_date"></label></div>
         <div class="actions"><button class="primary" [disabled]="busy || taskForm.invalid || !draft.title.trim()">{{editing === undefined ? 'Add task' : 'Save changes'}}</button>
-        @if (editorOpen) { <button type="button" [disabled]="busy" (click)="resetForm()">Cancel</button> }</div>
+        @if (editorOpen) { <button type="button" [disabled]="busy" (click)="closeEditor()">Cancel</button> }</div>
       </form></section>
     }
     <section class="task-list" [hidden]="!canViewTasks"><h2 tabindex="-1" #listHeading>{{admin ? 'All tasks' : 'Task list'}}</h2>
