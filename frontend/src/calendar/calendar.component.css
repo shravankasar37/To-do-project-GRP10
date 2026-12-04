@@ -19,6 +19,7 @@ time { font-weight: 600; font-variant-numeric: tabular-nums; }
 .event[data-priority=medium] { border-left: 4px solid light-dark(#e67e00, #ffb74d); }
 .event[data-priority=low]    { border-left: 4px solid light-dark(#2e7d32, #81c784); }
 .event.done { opacity: .6; text-decoration: line-through; }
+.event.done button { text-decoration-line: line-through; }
 .event[draggable=true] { cursor: grab; }
 .more { margin-top: .3rem; padding: .1rem .35rem; font-size: .8rem;
   border: 0; background: transparent; color: var(--accent); }
