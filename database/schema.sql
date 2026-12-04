@@ -1,3 +1,4 @@
+DROP TABLE IF EXISTS ai_runs;
 -- =====================================================================
 -- To-Do App (GRP 10) — PostgreSQL schema
 -- Tables: users (with User/Admin role) and tasks (each task belongs to a user)
@@ -8,7 +9,11 @@
 -- Use it for local development only.
 -- =====================================================================
 
+DROP TABLE IF EXISTS task_activity;
+DROP FUNCTION IF EXISTS record_task_activity() CASCADE;
 DROP VIEW  IF EXISTS user_task_stats;
+DROP TABLE IF EXISTS notification_recipients;
+DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS tasks;
 DROP TABLE IF EXISTS users;
 DROP FUNCTION IF EXISTS set_updated_at();
@@ -20,6 +25,7 @@ CREATE TABLE users (
     id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name          VARCHAR(100) NOT NULL,
     email         VARCHAR(255) NOT NULL,
+    group_name    varchar(32) NOT NULL DEFAULT 'GRP 10',
     permissions   TEXT[] NOT NULL DEFAULT '{}' CHECK (permissions <@ ARRAY['view_users', 'view_tasks']::text[]),
     password_hash TEXT         NOT NULL,          -- bcrypt hash, never the plain password
     role          VARCHAR(10)  NOT NULL DEFAULT 'user'
@@ -55,6 +61,9 @@ CREATE TABLE tasks (
 CREATE INDEX tasks_user_id_idx        ON tasks (user_id);
 CREATE INDEX tasks_user_id_status_idx ON tasks (user_id, status);
 
+-- Calendar view: fast "my tasks between two dates" (one month or one week)
+CREATE INDEX tasks_user_id_due_date_idx ON tasks (user_id, due_date);
+
 -- ---------------------------------------------------------------------
 -- Keep updated_at correct automatically on every UPDATE
 -- ---------------------------------------------------------------------
@@ -88,3 +97,95 @@ SELECT
 FROM users u
 LEFT JOIN tasks t ON t.user_id = u.id
 GROUP BY u.id;
+
+CREATE TABLE notifications (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    message varchar(500) NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE notification_recipients (
+    notification_id integer NOT NULL REFERENCES notifications(id) ON DELETE CASCADE,
+    user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    read_at timestamptz,
+    PRIMARY KEY (user_id, notification_id)
+);
+
+ALTER TABLE tasks ADD COLUMN recurrence text CHECK (recurrence IN ('daily','weekly','monthly')),
+  ADD COLUMN previous_occurrence integer UNIQUE,
+  ADD CHECK (recurrence IS NULL OR due_date IS NOT NULL);
+
+-- Keep completion snapshots available even when the original task is deleted.
+CREATE TABLE task_activity (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  task_id integer NOT NULL,
+  user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event text NOT NULL,
+  title text NOT NULL,
+  due_date date,
+  previous_due date,
+  occurred_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX activity_user_time ON task_activity(user_id, occurred_at);
+CREATE INDEX activity_task ON task_activity(task_id, id);
+
+INSERT INTO task_activity(task_id,user_id,event,title,due_date,occurred_at)
+SELECT id,user_id,'created',title,due_date,created_at FROM tasks;
+INSERT INTO task_activity(task_id,user_id,event,title,due_date,occurred_at)
+SELECT id,user_id,'completed',title,due_date,completed_at FROM tasks WHERE completed_at IS NOT NULL;
+
+CREATE FUNCTION record_task_activity() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  event_name text;
+  interval_step interval;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    INSERT INTO task_activity(task_id,user_id,event,title,due_date)
+    VALUES (NEW.id,NEW.user_id,'created',NEW.title,NEW.due_date);
+  ELSIF NEW.due_date IS DISTINCT FROM OLD.due_date THEN
+    INSERT INTO task_activity(task_id,user_id,event,title,due_date,previous_due)
+    VALUES (NEW.id,NEW.user_id,'rescheduled',NEW.title,NEW.due_date,OLD.due_date);
+  END IF;
+  IF TG_OP = 'UPDATE' AND NEW.status = OLD.status THEN RETURN NEW; END IF;
+  IF NEW.status = 'completed' THEN
+    event_name := 'completed';
+    IF NEW.recurrence IS NOT NULL AND NOT EXISTS (
+      SELECT 1 FROM task_activity WHERE task_id=NEW.id AND event='recurrence scheduled'
+    ) THEN
+      interval_step := CASE NEW.recurrence WHEN 'daily' THEN interval '1 day'
+        WHEN 'weekly' THEN interval '7 days' ELSE interval '1 month' END;
+      INSERT INTO tasks(user_id,title,description,priority,due_date,recurrence,previous_occurrence)
+      VALUES(NEW.user_id,NEW.title,NEW.description,NEW.priority,NEW.due_date+interval_step,NEW.recurrence,NEW.id);
+      INSERT INTO task_activity(task_id,user_id,event,title,due_date)
+      VALUES(NEW.id,NEW.user_id,'recurrence scheduled',NEW.title,NEW.due_date+interval_step);
+    END IF;
+  ELSIF TG_OP='UPDATE' THEN event_name := 'reopened';
+  ELSE RETURN NEW;
+  END IF;
+  INSERT INTO task_activity(task_id,user_id,event,title,due_date)
+  VALUES(NEW.id,NEW.user_id,event_name,NEW.title,NEW.due_date);
+  RETURN NEW;
+END $$;
+CREATE TRIGGER tasks_record_activity AFTER INSERT OR UPDATE ON tasks
+FOR EACH ROW EXECUTE FUNCTION record_task_activity();
+
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS title varchar(120) NOT NULL DEFAULT '';
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS audience_label text;
+
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS estimated_minutes INTEGER;
+DO $$ BEGIN
+    ALTER TABLE tasks ADD CONSTRAINT tasks_estimated_minutes_check
+        CHECK (estimated_minutes BETWEEN 1 AND 10080);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+CREATE TABLE IF NOT EXISTS ai_runs (
+    id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id    INTEGER     REFERENCES users (id) ON DELETE SET NULL,
+    feature    VARCHAR(40) NOT NULL,
+    provider   VARCHAR(10) NOT NULL CHECK (provider IN ('gemini', 'groq')),
+    model      VARCHAR(80),
+    elapsed_ms INTEGER     NOT NULL,
+    ok         BOOLEAN     NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS ai_runs_feature_provider_idx ON ai_runs (feature, provider);

@@ -7,9 +7,34 @@
     </div>
     <div class="account">
 
-        <span class="account-name">{{api.session.user.name}}</span>
+        <button type="button" class="account-name" (click)="openProfile()">{{api.session.user.name}} &middot; Profile</button>
         <button class="theme-toggle" type="button" aria-label="Dark mode" [attr.aria-pressed]="darkMode" (click)="toggleTheme()"><span aria-hidden="true">{{darkMode ? '☀' : '☾'}}</span></button>
-        <button [disabled]="busy" (click)="logout()">Sign out</button>
+        @if (!admin) {
+          <div class="inbox">
+            <button type="button" class="bell" #bell [attr.aria-label]="'Notifications, ' + unread + ' unread'"
+              [attr.aria-expanded]="inboxOpen" aria-controls="notification-inbox" (click)="toggleInbox()">
+              <span class="bell-icon" aria-hidden="true"></span>
+              @if (unread) { <span class="unread-count" aria-hidden="true">{{unread}}</span> }
+            </button>
+            <section class="inbox-panel" id="notification-inbox" [hidden]="!inboxOpen" aria-label="Notifications"
+              (keydown.escape)="inboxOpen = false; bell.focus()">
+              <div class="panel-heading"><h2>Notifications</h2>
+                @if (unread) { <button type="button" [disabled]="busy" (click)="markRead()">Mark all read</button> }
+              </div>
+              @if (notificationError) { <p role="alert">{{notificationError}}</p> }
+              <ul>
+                @for (item of notifications; track item.id) {
+                  <li [class.unread]="!item.read_at"><strong>{{item.title}}</strong><p>{{item.message}}</p>
+                    <small>{{item.created_at | date:'medium'}} @if (!item.read_at) { <button type="button" (click)="markRead(item.id)">Mark read</button> }</small>
+                  </li>
+                } @empty {
+                  @if (!notificationError) { <li>No messages yet.</li> }
+                }
+              </ul>
+            </section>
+          </div>
+        }
+        <button [disabled]="busy || aiLoading" (click)="logout()">Sign out</button>
 
     </div>
   </div>
@@ -21,7 +46,7 @@
 @if (!api.session) {
   <section class="auth">
     <div class="cover">
-      <strong class="cover-title">Taskfolio</strong>
+      <div class="cover-title brand"><span class="notebook-mark" aria-hidden="true">✓</span><strong>Taskfolio</strong></div>
       <div class="sheet" aria-hidden="true">
         <i class="binding"></i>
         <strong class="sheet-title">Today's list</strong>
@@ -36,6 +61,10 @@
     <button type="button" class="theme-toggle" aria-label="Dark mode" [attr.aria-pressed]="darkMode"
       [title]="darkMode ? 'Switch to light mode' : 'Switch to dark mode'" (click)="toggleTheme()">{{darkMode ? '☀' : '☾'}}</button></div>
   <p class="intro">{{register ? 'Create your login to start adding tasks.' : adminPortal ? 'Manage accounts and review all tasks.' : 'Sign in to your task dashboard.'}}</p>
+  <nav class="portal-tabs" aria-label="Sign-in portals">
+    <a href="/login" [attr.aria-current]="!adminPortal ? 'page' : null">User login</a>
+    <a href="/admin/login" [attr.aria-current]="adminPortal ? 'page' : null">Admin login</a>
+  </nav>
   <form #auth="ngForm" (ngSubmit)="signIn(auth)">
     @if (register) {
       <div class="auth-field">
@@ -48,6 +77,7 @@
     <div class="auth-field">
       <label for="auth-email">Email</label>
       <input id="auth-email" required maxlength="255" email type="email" autocomplete="username" name="email" [(ngModel)]="email" #address="ngModel" [readOnly]="busy"
+        [attr.placeholder]="register ? null : 'you@example.com'"
         [attr.aria-invalid]="(address.touched || auth.submitted) && address.invalid" aria-describedby="email-feedback">
       <small id="email-feedback" class="field-error">@if ((address.touched || auth.submitted) && address.invalid) { Enter a valid email address. }</small>
     </div>
@@ -76,23 +106,102 @@
     @if (!adminPortal) {
       <button class="text-button" [disabled]="busy" (click)="switchAuth(auth)">{{register ? 'Back to sign in' : 'Create an account'}}</button>
     }
-    <a [href]="adminPortal ? '/login' : '/admin/login'">{{adminPortal ? 'Back to user sign in' : 'Admin sign in'}}</a>
   </div></div></section>
-} @else {
-  <div class="dashboard-heading"><h1>{{admin ? 'Admin dashboard' : 'My tasks'}}</h1>
-    @if (!admin && loaded) { <button class="primary" [disabled]="busy" (click)="editing !== undefined && resetForm(); openEditor()">+ Add task</button> }
+} @else if (view === 'profile') {
+  <div class="dashboard-heading"><h1>My profile</h1><button type="button" (click)="view = 'dashboard'">← Back to dashboard</button></div>
+  <div class="workspace profile">
+    <section><h2>Account details</h2>
+      <form #profileForm="ngForm" (ngSubmit)="saveProfile()">
+        <label>Email<input [value]="api.session.user.email" disabled></label>
+        <label>Name<input name="pname" required maxlength="100" [(ngModel)]="profile.name" [disabled]="busy"></label>
+        @if (!admin) {
+          <label>Group<input name="pgroup" maxlength="32" pattern="Personal|[Gg][Rr][Pp] +[1-9][0-9]{0,3}" list="group-options-profile" placeholder="e.g. GRP 10" [(ngModel)]="profile.group" [disabled]="busy"></label>
+          <datalist id="group-options-profile">@for (g of groups; track g) { <option [value]="g"></option> }</datalist>
+        }
+        <p class="muted">Role: <strong>{{api.session.user.role}}</strong></p>
+        <div class="actions"><button class="primary" [disabled]="busy || profileForm.invalid || !profile.name.trim()">Save profile</button></div>
+      </form>
+    </section>
+    <section><h2>Change password</h2>
+      <form #pwForm="ngForm" (ngSubmit)="changePassword(pwForm)">
+        <label>Current password<input type="password" name="current" required autocomplete="current-password" [(ngModel)]="profile.current" [disabled]="busy"></label>
+        <label>New password<input type="password" name="next" required minlength="6" maxlength="72" autocomplete="new-password" [(ngModel)]="profile.next" [disabled]="busy"></label>
+        <label>Confirm new password<input type="password" name="confirm" required autocomplete="new-password" [(ngModel)]="profile.confirm" [disabled]="busy"></label>
+        @if (profile.confirm && profile.next !== profile.confirm) { <small class="field-error">The new passwords don't match.</small> }
+        <div class="actions"><button class="primary" [disabled]="busy || !profile.current || profile.next.length < 6 || profile.next !== profile.confirm">Change password</button></div>
+      </form>
+    </section>
   </div>
+} @else {
+  <div class="dashboard-heading"><h1>{{admin ? 'Admin dashboard' : calendarOpen ? 'Calendar' : 'My tasks'}}</h1>
+    @if (!admin && loaded) {
+      <div class="actions">
+        <button type="button" (click)="calendarOpen = !calendarOpen">{{calendarOpen ? 'Back to tasks' : 'Calendar'}}</button>
+        <task-report [userId]="api.session.user.id"  [personal]="true" (openTask)="followReportTask($event)"></task-report>
+        <button type="button" [disabled]="busy" (click)="openAi()">Task assistant</button>
+        <button type="button" class="primary" [disabled]="busy" (click)="openEditor()">+ Add task</button>
+      </div>
+    }
+  </div>
+  @if (!loaded && busy) { <div class="dashboard-loading" aria-label="Loading dashboard" aria-busy="true"><span></span><span></span><span></span></div> }
   @if (!loaded && !busy) { <button (click)="reload()">Retry loading dashboard</button> }
   @if (loaded) {
-    @if (canViewTasks && !tasksUnavailable) {
-    <dl class="stats" aria-label="Task statistics">
-      <div><dt>Total tasks</dt><dd>{{tasks.length}}</dd></div>
-      <div><dt>Pending</dt><dd>{{tasks.length - completed}}</dd></div>
-      <div><dt>Completed</dt><dd>{{completed}}</dd></div>
-    <div class="overdue-stat"><dt>Overdue</dt><dd>{{overdue}}</dd></div>
-    </dl>
+    @if (calendarOpen && !admin) {
+      <app-calendar (sessionExpired)="logout(); error = 'Please sign in again.'" (dateClick)="addOnDate($event)"
+        (taskClick)="edit($event)" (taskDrop)="moveTask($event)"></app-calendar>
     }
-    <div class="workspace" [class.admin]="admin" [class.single-panel]="admin && (!canViewTasks || !canViewUsers)">
+    @if (!calendarOpen && canViewTasks && !tasksUnavailable) {
+    <div class="stats" role="group" aria-label="Filter by task statistics">
+      @for (status of statuses; track status.value) {
+        <button type="button" [attr.data-status]="status.value" [attr.aria-pressed]="filter === status.value"
+          (click)="selectFilter(status.value, listHeading)">
+          <span>{{status.label}}</span><strong>{{count(status.value)}}</strong>
+        </button>
+      }
+    </div>
+    }
+    @if (!admin && !calendarOpen && dueToday.length) {
+      <section class="due-today" aria-labelledby="due-today-heading">
+        <h2 id="due-today-heading">Due today <span>{{dueToday.length}}</span></h2>
+        <ul>
+          @for (task of dueToday; track task.id) {
+            <li><button type="button" class="text-button" [disabled]="busy" (click)="edit(task)">{{task.title}}</button></li>
+          }
+        </ul>
+      </section>
+    }
+    @if (!calendarOpen && (!admin || fullAdmin)) {
+      <div class="assistant-panels"><details><summary>Planning assistant</summary>
+        <ai-assistant [tasks]="tasks" (tasksChanged)="reload()" (useDraft)="usePlannerDraft($event)" (useNotification)="notificationTitle = $event.title; message = $event.message"></ai-assistant>
+      </details>
+      @if (!admin) {
+        <details><summary>Smart prioritizer</summary>
+          <app-ai-prioritizer [pendingTasks]="pendingTasks" [busy]="busy" (priorityApplied)="reload()" (unauthorized)="logout()"></app-ai-prioritizer>
+        </details>
+      }
+      </div>
+    }
+    @if (fullAdmin) {
+      <section class="notification-compose"  aria-labelledby="notification-compose-heading">
+        <h2 id="notification-compose-heading">Send a notification</h2>
+        <form (ngSubmit)="sendNotification()">
+          <div class="row"><label>Audience
+            <select name="audience" [(ngModel)]="audience" (focus)="reloadGroups()">
+              <option value="">All users</option>
+              @for (u of users; track u.id) { @if (u.is_active && u.role === 'user') { <option [value]="'user:' + u.id">{{u.name}} ({{u.email}})</option> } }
+              @for (group of groups; track group) { <option [value]="group">{{group}}</option> }
+            </select>
+          </label>
+          <label>Title (optional)<input name="notificationTitle" maxlength="120" [(ngModel)]="notificationTitle"></label>
+          <label>Message<textarea name="message" required maxlength="500" [(ngModel)]="message" [readOnly]="busy"></textarea></label></div>
+          <div class="actions"><button class="primary" [disabled]="busy || !message.trim()">Send notification</button></div>
+        </form>
+        <details (toggle)="$any($event.target).open && loadSent()"><summary>Sent notifications</summary>
+        @for (item of sent; track item.id) { <p><strong>{{item.title}}</strong> {{item.message}} &middot; {{item.audience_label}} &middot; {{item.created_at | date:'short'}} &middot; {{item.reads}} of {{item.recipients}} read <button [disabled]="busy" (click)="deleteSent(item.id)">Delete</button></p> }
+        </details>
+      </section>
+    }
+    <div class="workspace" [class.admin]="admin" [class.personal]="!admin" [class.single-panel]="admin && (!canViewTasks || !canViewUsers)">
     @if (admin) {
       @if (canViewUsers) {
       <section><h2>Registered users</h2>
@@ -101,9 +210,9 @@
         <button [disabled]="busy" (click)="reload()">Retry loading users</button>
       } @else {
       @for (u of otherUsers; track u.id) {
-        <article><div><strong>{{u.name}}</strong><p>{{u.email}} · {{u.role}}</p></div>
+        <article><div><strong>{{u.name}}</strong><p>{{u.email}} · {{u.role}} · {{u.group_name}}</p></div>
                 <div class="actions"><span class="account-status" [class.active]="u.is_active">{{u.is_active === true ? 'Active' : u.is_active === false ? 'Inactive' : 'Status unavailable'}}</span>
-        @if (canViewTasks) { <button [disabled]="busy || tasksUnavailable" (click)="ownerId = u.id; filter = 'all'; query = ''; listHeading.focus()">View tasks</button> }
+        @if (canViewTasks) { <button [disabled]="busy || tasksUnavailable" (click)="ownerId = u.id; filter = 'all'; query = ''; listHeading.focus()">View tasks</button> <task-report [userId]="u.id" (openTask)="followReportTask($event,listHeading)"></task-report> }
         @if (fullAdmin) {
         <button [disabled]="busy" (click)="editAccess(u)">Manage access</button>
         <button [disabled]="busy" (click)="renamingId = u.id; displayName = u.name; deactivatingId = undefined">Edit name</button>
@@ -140,18 +249,8 @@
       }
       </section>
       }
-    } @else {
-      <section class="editor" [class.open]="editorOpen"><h2>{{editing === undefined ? 'Add task' : 'Edit task'}}</h2>
-      <form #taskForm="ngForm" (ngSubmit)="save()">
-        <label>Title<input #titleInput required maxlength="200" [disabled]="busy" name="title" [(ngModel)]="draft.title"></label>
-        <label>Description<textarea [disabled]="busy" name="description" [(ngModel)]="draft.description"></textarea></label>
-        <div class="row"><label>Priority<select [disabled]="busy" name="priority" [(ngModel)]="draft.priority"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
-        <label>Due date<input type="date" [disabled]="busy" name="date" [(ngModel)]="draft.due_date"></label></div>
-        <div class="actions"><button class="primary" [disabled]="busy || taskForm.invalid || !draft.title.trim()">{{editing === undefined ? 'Add task' : 'Save changes'}}</button>
-        @if (editorOpen) { <button type="button" [disabled]="busy" (click)="resetForm()">Cancel</button> }</div>
-      </form></section>
     }
-    <section class="task-list" [hidden]="!canViewTasks"><h2 tabindex="-1" #listHeading>{{admin ? 'All tasks' : 'Task list'}}</h2>
+    <section class="task-list" [hidden]="!canViewTasks || calendarOpen"><h2 tabindex="-1" #listHeading>{{admin ? 'All tasks' : 'Task list'}}</h2>
     @if (tasksUnavailable) {
       <p role="alert">Tasks and statistics could not be loaded.</p>
       <button [disabled]="busy" (click)="reload()">Retry loading tasks</button>
@@ -161,8 +260,8 @@
         <button type="button" [attr.aria-pressed]="filter === status" (click)="filter = status">{{status}}</button>
       }
     </div>
-    <div class="row">
-      <label>Search by title<input type="search" [(ngModel)]="query"></label>
+    <div class="row task-tools">
+      <label>Search by title<input type="search" placeholder="Search tasks" [(ngModel)]="query"></label>
       @if (admin && canViewUsers && !usersUnavailable) {
         <label>Task owner<select name="owner" [(ngModel)]="ownerId">
           <option [ngValue]="null">All owners</option>
@@ -185,16 +284,17 @@
             <strong class="task-title">{{t.title}}</strong>
             @if (!admin) {
               <details class="task-menu" #menu><summary [attr.aria-label]="'More actions for ' + t.title">More actions</summary>
-                <div><button [disabled]="busy" (click)="menu.open = false; edit(t)">Edit</button>
+                <div><button [disabled]="busy" (click)="menu.open = false; showHistory(t)">History</button><button [disabled]="busy" (click)="menu.open = false; edit(t)">Edit</button>
                   <button class="danger" [disabled]="busy" (click)="menu.open = false; remove(t)">Delete</button></div>
               </details>
             }
           </div>
           @if (t.description) { <p>{{t.description}}</p> }
           <div class="task-meta">
+            @if(t.recurrence){<span>Repeats {{t.recurrence}}</span>}
             <span class="badge" [class.complete]="t.status === 'completed'">{{t.status}}</span>
             <span class="priority" [attr.data-priority]="t.priority">{{t.priority}} priority</span>
-            @if (t.due_date) { <span>@if (dueLabel(t); as urgency) { <b>{{urgency}}</b> · } @else { Due }<time [attr.datetime]="t.due_date.slice(0,10)">{{(t.due_date.slice(0,10) + 'T00:00:00Z') | date:'mediumDate':'UTC'}}</time></span> }
+            @if (t.due_date) { <span [class.overdue-date]="daysUntilDue(t) < 0">@if (dueLabel(t); as urgency) { <b>{{urgency}}</b> · } @else { Due }<time [attr.datetime]="t.due_date.slice(0,10)">{{(t.due_date.slice(0,10) + 'T00:00:00Z') | date:'mediumDate':'UTC'}}</time></span> }
             @if (admin) { <span>Assigned to <strong>{{ownerLabels.get(t.user_id) || ("User #" + t.user_id)}}</strong></span> }
           </div>
         </div>
@@ -205,12 +305,122 @@
           <p>No tasks match this view.</p>
           <button type="button" class="text-button" (click)="query = ''; filter = 'all'; ownerId = null">Clear filters</button>
         } @else {
-          <p>{{admin ? 'No tasks have been added yet.' : 'Add your first task to see it here.'}}</p>
+          <p>{{admin ? 'No tasks have been added yet.' : 'Your task list is empty.'}}</p>
+          @if (!admin) { <button class="primary" type="button" [disabled]="busy" (click)="openEditor()">Add your first task</button> }
         }
       </div>
     }
     }
     </section>
+    @if (!admin) {
+      <dialog #historyDialog aria-label="Task history"><h2>{{historyTitle}}</h2><ol class="activity-list">
+        @for(item of historyRows;track $index){<li><strong>{{item.event}}</strong> &middot; {{item.occurred_at | date:'short'}}
+          @if(item.event==='rescheduled'){<small>{{item.previous_due || 'No due date'}} &rarr; {{item.due_date || 'No due date'}}</small>}
+          @if(item.event==='recurrence scheduled'){<small>Next due {{item.due_date}}</small>}
+        </li>}
+      </ol><button (click)="historyDialog.close()">Close</button></dialog>
+      <dialog class="task-editor"  #editorDialog aria-labelledby="editor-title" (cancel)="cancelWhenBusy($event)" (close)="resetForm()">
+        <h2 id="editor-title">{{editing === undefined ? 'Add task' : 'Edit task'}}</h2>
+        @if (error) { <p role="alert">{{error}}</p> }
+        <form #taskForm="ngForm" (ngSubmit)="save()">
+          <label>Title<input #titleInput required maxlength="200" [readOnly]="busy" name="title" [(ngModel)]="draft.title"></label>
+          <details class="optional-fields" #optionalFields>
+            <summary>Task details <small>Optional</small></summary>
+            <label>Description<textarea maxlength="4000" [readOnly]="busy" name="description" [(ngModel)]="draft.description"></textarea></label>
+            <div class="row">
+              <label>Priority<select [disabled]="busy" name="priority" [(ngModel)]="draft.priority"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+              <label>Repeat<select name="repeat" [(ngModel)]="draft.recurrence" [disabled]="busy"><option [ngValue]="null">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
+              <label>Due date<input [required]="!!draft.recurrence" type="date"  [readOnly]="busy" name="date" [(ngModel)]="draft.due_date"></label>
+            </div>
+          </details>
+          <div class="actions">
+            <button type="button" [disabled]="busy" (click)="editorDialog.close()">Cancel</button>
+            <button class="primary" [disabled]="busy || taskForm.invalid || !draft.title.trim()">{{editing === undefined ? 'Add task' : 'Save changes'}}</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog #deleteDialog aria-labelledby="delete-title" (cancel)="cancelWhenBusy($event)" (close)="deleting = undefined">
+        <h2 id="delete-title">Delete task?</h2>
+        <p class="dialog-copy">“{{deleting?.title}}” will be permanently deleted.</p>
+        @if (error) { <p role="alert">{{error}}</p> }
+        <div class="actions">
+          <button type="button" [disabled]="busy" (click)="deleteDialog.close()" autofocus>Cancel</button>
+          <button type="button" class="danger" [disabled]="busy" (click)="confirmDelete()">Delete task</button>
+        </div>
+      </dialog>
+
+      <dialog class="ai-dialog" #aiDialog aria-labelledby="ai-title" (cancel)="cancelWhenBusy($event)">
+        <header class="assistant-header">
+          <h2 #aiScreenTitle id="ai-title" tabindex="-1">{{aiScreen === 'tools' ? 'Task assistant' : aiTools[aiMode].title}}</h2>
+          <button type="button" class="assistant-close" aria-label="Close task assistant" [disabled]="aiLoading" (click)="aiDialog.close()">×</button>
+        </header>
+        @if (aiScreen === 'tools') {
+          <div class="assistant-tools">
+            @for (mode of aiModes; track mode) {
+              <button type="button" class="assistant-tool" (click)="selectAiTool(mode)">
+                <span class="tool-icon" aria-hidden="true">{{mode === 'draft' ? '✎' : mode === 'clarify' ? '?' : '≋'}}</span>
+                <span><strong>{{aiTools[mode].title}}</strong><small>{{aiTools[mode].description}}</small></span>
+                <span aria-hidden="true">›</span>
+              </button>
+            }
+          </div>
+        } @else if (aiScreen === 'compose') {
+          <form class="assistant-compose" (ngSubmit)="compareTask()">
+            <button type="button" class="assistant-back" [disabled]="aiLoading" (click)="showAiScreen('tools')">← All tools</button>
+            <p>{{aiTools[aiMode].description}}</p>
+            <label>{{aiTools[aiMode].label}}
+              <textarea name="aiText" required maxlength="1000" [(ngModel)]="aiText" (ngModelChange)="changeAiText()" [readOnly]="aiLoading" [placeholder]="aiTools[aiMode].example"></textarea>
+            </label>
+            @if (aiQuestion) {
+              <label>{{aiQuestion}}
+                <textarea #aiAnswerInput name="aiAnswer" required maxlength="600" [(ngModel)]="aiAnswer" (ngModelChange)="resetAiResults()" [readOnly]="aiLoading"></textarea>
+              </label>
+            }
+            @if (aiMode === 'duplicates') {
+              <small>Gemini and Groq receive the titles and due dates of your 100 most recent open tasks.</small>
+            }
+            @if (aiError) { <p role="alert">{{aiError}}</p> }
+            @if (aiLoading) { <p role="status">Preparing suggestions…</p> }
+            <div class="actions"><button class="primary" [disabled]="aiLoading || !aiText.trim() || (aiQuestion && !aiAnswer.trim())">{{aiTools[aiMode].action}}</button></div>
+          </form>
+        } @else {
+          <div class="assistant-output">
+            <button type="button" class="assistant-back" (click)="showAiScreen('compose')">← Edit request</button>
+            <h3 #resultsHeading tabindex="-1" class="suggestions-heading">{{aiTools[aiMode].results}}</h3>
+            <blockquote>{{aiText}}</blockquote>
+            @if (aiError) { <p role="alert">{{aiError}}</p> }
+            <div class="ai-results" aria-live="polite">
+            @for (result of aiResults; track result.name) {
+              <section>
+                <h4>{{result.name}}</h4>
+                @if (result.draft; as draft) {
+                  <p><strong>{{draft.title}}</strong></p>
+                  @if (draft.description) { <p>{{draft.description}}</p> }
+                  <p>{{draft.priority}} priority · {{draft.due_date || 'No due date'}}</p>
+                  <button type="button" (click)="useSuggestion(draft)">Review {{result.name}} draft</button>
+                } @else if (result.question !== undefined) {
+                  <p>{{result.question || 'Clear enough to draft.'}}</p>
+                  @if (result.question; as question) {
+                    <button type="button" (click)="answerQuestion(question)">Answer and draft</button>
+                  } @else {
+                    <button type="button" (click)="selectAiTool('draft'); compareTask()">Draft this task</button>
+                  }
+                } @else if (result.reason) {
+                  <p><strong>{{result.duplicate?.title || 'No likely duplicate'}}</strong></p>
+                  <p>{{result.reason}}</p>
+                  @if (result.duplicate; as match) {
+                    <button type="button" (click)="openDuplicate(match.id)">Open existing task</button>
+                  }
+                  <button type="button" (click)="selectAiTool('draft'); compareTask()">Draft a new task</button>
+                } @else { <p>{{result.name}} is unavailable. You can still enter the task manually.</p> }
+              </section>
+            }
+            </div>
+          </div>
+        }
+      </dialog>
+    }
 </div>
   }
 }
