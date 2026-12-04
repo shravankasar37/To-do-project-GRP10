@@ -9,6 +9,9 @@ function dateKey(date: Date): string {
 
 interface Day { date: string; number: number; tasks: Task[] }
 
+// Remembers the month on screen, so the calendar returns to it after Save or Cancel.
+let lastMonth = new Date();
+
 @Component({
   selector: 'app-calendar', standalone: true, templateUrl: './calendar.component.html',
   styleUrl: './calendar.component.css'
@@ -16,7 +19,7 @@ interface Day { date: string; number: number; tasks: Task[] }
 export class CalendarComponent {
   private api = inject(Api);
   private requestId = 0;
-  private month = new Date();
+  private month = lastMonth;
   readonly weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   weeks: (Day | null)[][] = [];
   monthLabel = '';
@@ -25,6 +28,11 @@ export class CalendarComponent {
   failed = false;
   empty = false;
   dragged?: Task;
+  readonly maxPerDay = 3;  // a busy day shows 3 tasks, then "+ N more"
+  expanded?: string;       // the date whose full list is open
+  visibleTasks(day: Day) {
+    return this.expanded === day.date ? day.tasks : day.tasks.slice(0, this.maxPerDay);
+  }
   @Output() dateClick = new EventEmitter<string>();
   @Output() taskClick = new EventEmitter<Task>();
   @Output() taskDrop = new EventEmitter<{task: Task; newDate: string}>();
@@ -33,10 +41,11 @@ export class CalendarComponent {
   ngOnInit() { void this.refresh(); }
   ngOnDestroy() { this.requestId++; }
   move(offset: number) {
-    this.month = new Date(this.month.getFullYear(), this.month.getMonth() + offset, 1);
+    this.month = lastMonth =
+      new Date(this.month.getFullYear(), this.month.getMonth() + offset, 1);
     void this.refresh();
   }
-  goToday() { this.month = new Date(); void this.refresh(); }
+  goToday() { this.month = lastMonth = new Date(); void this.refresh(); }
   startDrag(event: DragEvent, task: Task) {
     if (!this.taskDrop.observed || !event.dataTransfer) return;
     event.dataTransfer.setData('text/plain', String(task.id));
